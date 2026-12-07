@@ -342,7 +342,7 @@ uint32_t LectureEnphase() {
       if (nGlobalIndex == 0) {
         //StockMessage(receivedDataBuf);
         float tension = ValJson("voltage", receivedDataBuf);
-        long eid = LongJson("eid", receivedDataBuf);
+        
 
         //StockMessage("Tension Global0 ="+String(tension));
 

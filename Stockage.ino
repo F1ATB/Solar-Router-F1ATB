@@ -94,6 +94,11 @@ void StockMessage(String m) {
   idxMessage = (idxMessage + 1) % 10;
   PrintScroll(m);
 }
+void StockMessage_dansIT(String m) { //Pour ne pas sortir sur Terminal Websocket
+  if (DATE != "") m = DATE + " : " + m;
+  MessageH[idxMessage] = m;
+  idxMessage = (idxMessage + 1) % 10;
+}
 
 // *************************************************************
 // Stockage parametres en zone SPIFFS (methode 2026 depuis V17)
@@ -264,8 +269,7 @@ void ImportParametres(String Conf) {
 void DeserializeConfiguration(String json) {
 
   int16_t Hdeb;
-  Serial.print("Json reçu:");
-  Serial.println(json);
+  Serial.println("Json reçu.");
   JsonDocument conf;
   DeserializationError error = deserializeJson(conf, json);
 

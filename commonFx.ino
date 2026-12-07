@@ -45,19 +45,22 @@ unsigned long ConvCouleur(String V) {  //Notation CSS en UL
 
 //Telnet et Serial
 //****************
-
+String LastCommande="";
 // --- Fonction de sortie partagée ---
 void TelnetPrint(const String &message) {
   Serial.print(message);  // Sortie sur port série
   if (telnetClient && telnetClient.connected() && TelnetOn) {
     telnetClient.print(message);  // Sortie sur Telnet
   }
+  TerminalPrint(message);
 }
 void TelnetPrintln(const String &message) {
   Serial.println(message);
   if (telnetClient && telnetClient.connected() && TelnetOn) {
     telnetClient.println(message);
   }
+  String m = message + "\n";
+  TerminalPrint(m);
 }
 // PORT SERIE ou TELNET
 void LireSerial() {
@@ -89,9 +92,12 @@ void LireSerial() {
 void DecodeSerial() {
   String sw;
   String valeur = "";
+  String Before="";
+  String After="";
   int p;
   SerialIn.trim();
-
+  if (SerialIn=="M") SerialIn=LastCommande;
+  LastCommande=SerialIn;
   p = SerialIn.indexOf(":");
   if (p > 0) {
     sw = SerialIn.substring(0, p + 1);
@@ -103,7 +109,7 @@ void DecodeSerial() {
   }
 
   if (sw.indexOf("restart") >= 0) {
-    ReseT("Restart Demandé");
+    ReseT("Restart");
   }
   if (sw.indexOf("ssid:") >= 0) {
     ssid = valeur;
@@ -152,33 +158,59 @@ void DecodeSerial() {
   if (sw.indexOf("partition") >= 0) {
     dumpPartitions();
   }
+  if (sw.indexOf("dispGPIO:") >= 0) {
+    SplitS(valeur, Before, "/", After);
+    LookPin=Before.toInt();
+    LookPeriode=After.toInt();
+
+  }
   if ((sw.indexOf("H") >= 0 || sw.indexOf("?") >= 0) && p == -1) {
     MessageCommandes();
+  }
+  if (sw.indexOf("configuration") >= 0) {
+    File file = LittleFS.open("/parametres.json", "r");
+    String json = file.readString();  // lit tout le fichier
+    file.close();
+    JsonDocument conf;
+    DeserializationError error = deserializeJson(conf, json);
+    if (error) {
+      TelnetPrint("Erreur de parsing de la configuration: ");
+      TelnetPrintln(error.c_str());
+      return;
+    }
+    String sortie;
+    serializeJsonPretty(conf, sortie);
+    TelnetPrintln(sortie);
   }
   if (SerialIn != "") TelnetPrintln(">>" + SerialIn);
   SerialIn = "";
 }
 // commandes disponibles par port serie ou Telnet
 const char *helpSerial = R"====(
-**************
-commandes pour configuration par port série ou Telnet (respect majuscules, ponctuation et terminer par touche 'Enter'):
+=======================================================================================================
+Commandes pour configuration par le port série, Telnet ou la page Terminal.
+Respectez les majuscules, la ponctuation et terminez par la touche 'Enter'
 
-ssid:xxx     | Pour définir le nom xxx du Wifi à utiliser
-password:yyy | Pour définir le mot de passe yyy du Wifi
-restart      | Pour redémarrer l'ESP32 sans appui sur le bouton EN
-dispPw       | Pour afficher les mesures de puissance Pw
-dispAct      | Pour afficher les ouvertures des Actions
-ETH01        | Bascule sur la config ethernet avec bus RMII et LAN8720
-T:xxx        | En mode Train de Sinus force la longeur de Trame. 
-             | T:xxx = xxx*10ms, T:0 retourne en Train de sinus normal
-P:yyy        | En mode Train de Sinus force la longueur des Pulses. 
-             | P:yyy = yyy*10ms. P<=T . Evitez P impaire et Trame paire. 
-R:x          | Affiche pour le Triac (x=0) ou les Relais (1,2..) , 
-             | le Retard en% somme de| Propor | Integral | Dérivé.
-             | R: pour annuler 
-partition    | Pour afficher la table de partition de la mémoire FLASH         
-H ou ?       | pour avoir cette aide
-**************
+ssid:x        | Pour définir le nom xxx du Wi-Fi à utiliser
+password:y    | Pour définir le mot de passe yyy du Wi-Fi
+restart       | Pour redémarrer l'ESP32 sans appui sur le bouton EN
+dispPw        | Pour afficher les mesures de puissance Pw
+dispAct       | Pour afficher les ouvertures des actionneurs
+dispGPIO:x/y  | Oscilloscope pour afficher l'état du GPIO x avec un échantillonnage de y microsecondes
+ETH01         | Bascule sur la config Ethernet avec bus RMII et LAN8720
+configuration | Pour afficher le fichier de configuration du routeur
+T:x           | En mode Train de Sinus force la longeur de Trame. 
+              | T:x = x*10ms, T:0 retourne en Train de sinus normal
+P:y           | En mode Train de Sinus force la longueur des impulsions. 
+              | P:y = y*10ms. P<=T . Evitez P impaire et Trame paire. 
+R:x           | Affiche pour le Triac (x=0) ou les Relais (1,2..) , 
+              | le Retard en% somme de| Propor | Intégral | Dérivé.
+              | R: pour annuler 
+partition     | Pour afficher la table de partition de la mémoire FLASH 
+M             | Pour répéter la dernière commande
+              |      
+H ou ?        | pour avoir cette aide
+=======================================================================================================
 )====";
 
 
@@ -190,7 +222,10 @@ void MessageCommandes() {
     TelnetPrintln(Before);
   }
 }
-
+void WebSocketSerial(String commande) {
+  SerialIn = commande;
+  DecodeSerial();
+}
 //*************
 //* Test Pmax *
 //*************
@@ -227,12 +262,12 @@ String urlDecode(const String &src) {
 // Reset contrôlé
 //*****************
 void ReseT(String MesSage) {
-  
+
   TelnetPrintln(" Reset demandé " + MesSage);
- 
-  Record_Data( DateAMJ,  MesSage, HeureCouranteDeci);
- 
-  // PhDV61 On sauvegarde ici les valeurs de compteurs à sauvegarder 
+
+  Record_Data(DateAMJ, MesSage, HeureCouranteDeci);
+
+  // PhDV61 On sauvegarde ici les valeurs de compteurs à sauvegarder
   RecordEnergieEncours(DateAMJ);
 
   delay(4000);
@@ -245,11 +280,10 @@ void dumpPartitions() {
                        ESP_PARTITION_SUBTYPE_ANY,
                        NULL);
   while (it != NULL) {
-    const esp_partition_t* p = esp_partition_get(it);
-    StockMessage("Name:" + String(p->label) + "| Type:" + String(p->type) + "| Subtype:" + String(p->subtype) + "| Offset:" + String(p->address) + "| Size:" + String(p->size / 1024)+ "kB");
+    const esp_partition_t *p = esp_partition_get(it);
+    TelnetPrintln("Name:" + String(p->label) + "| Type:" + String(p->type) + "| Subtype:" + String(p->subtype) + "| Offset:" + String(p->address) + "| Size:" + String(p->size / 1024) + "kB");
     it = esp_partition_next(it);
   }
 
   esp_partition_iterator_release(it);
 }
-

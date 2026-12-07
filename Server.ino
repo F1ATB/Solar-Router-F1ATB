@@ -42,6 +42,7 @@ void Init_Server() {
   server.on("/ajax_Noms", handleAjaxNoms);
   server.on("/ajaxRAZhisto", handleajaxRAZhisto);
   server.on("/SetGPIO", handleSetGpio);
+  server.on("/Terminal", handleTerminal);
   server.on("/Export", handleExport);
   server.on("/export_file", handleExport_file);
   server.on("/ListeFile", handleListeFile);
@@ -729,6 +730,9 @@ void handleSetGpio() {
   }
 
   server.send(200, "text/html", S);
+}
+void handleTerminal() {
+  lectureCookie(TerminalHtml);
 }
 void handleExport() {
   lectureCookie(ExportHtml);
