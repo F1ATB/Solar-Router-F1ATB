@@ -26,6 +26,11 @@ void LoadTokenEnphase() {
 }
 
 void Setup_Enphase(bool NewToken) {
+  // Enphase bloque les connexions trop fréquentes : au plus une demande toutes les 10 minutes
+  static unsigned long dernierEssaiLogin = 0;
+  static bool essaiLoginFait = false;
+  if (NewToken && essaiLoginFait && (millis() - dernierEssaiLogin < 600000UL)) return;
+
   //Résolution mDNS de http://envoy.local en adresse IP                                                                  //SR19
   //***************************************************                                                                  //SR19
 
@@ -62,11 +67,13 @@ void Setup_Enphase(bool NewToken) {
   //********************
   const char* server1Enphase = "enlighten.enphaseenergy.com";
   String Host = String(server1Enphase);
-  String adrEnphase = "https://" + Host + "/login/login.json";
-  String requestBody = "user[email]=" + EnphaseUser + "&user[password]=" + urlEncode(EnphasePwd);
+  String adrEnphase = "/login/login.json";
+  // Identifiants dans le corps du POST : Enphase répond 406 s'ils sont dans l'URL (constaté le 01/01/2027)
+  String requestBody = "user[email]=" + urlEncode(EnphaseUser) + "&user[password]=" + urlEncode(EnphasePwd);
 
   if (EnphaseUser != "" && EnphasePwd != "" && RMSextIP > 0) {  // test envoyIP si perte de connexion //SR19
     TelnetPrintln("Essai connexion  Enlighten server 1 pour obtention session_id!");
+    StockMessage("Demande de session Enphase");
     clientSecu.setInsecure();  //skip verification
     if (!clientSecu.connect(server1Enphase, 443, TIMEOUT_CONNECT)) {
       StockMessage("Connection failed to Enlighten server :" + Host);
@@ -75,10 +82,15 @@ void Setup_Enphase(bool NewToken) {
     } else {
       TelnetPrintln("Connected to Enlighten server:" + Host);
       StockMessage("Connected to Enlighten server :" + Host);
-      clientSecu.println("POST " + adrEnphase + "?" + requestBody + " HTTP/1.0");
+      dernierEssaiLogin = millis();
+      essaiLoginFait = true;
+      clientSecu.println("POST " + adrEnphase + " HTTP/1.0");
       clientSecu.println("Host: " + Host);
+      clientSecu.println("Content-Type: application/x-www-form-urlencoded");
+      clientSecu.println("Content-Length: " + String(requestBody.length()));
       clientSecu.println("Connection: close");
       clientSecu.println();
+      clientSecu.print(requestBody);
       String line = "";
       while (clientSecu.connected()) {
         line = clientSecu.readStringUntil('\n');
@@ -99,7 +111,7 @@ void Setup_Enphase(bool NewToken) {
     }
     Session_id = StringJson("session_id", JsonToken);
     TelnetPrintln("session_id :" + Session_id);
-    StockMessage("session_id :" + Session_id);
+    StockMessage(Session_id != "" ? "session_id : reçu" : "session_id : vide, connexion refusée par Enphase");
   }
 
   //Obtention Token
@@ -107,7 +119,7 @@ void Setup_Enphase(bool NewToken) {
   if (Session_id != "" && EnphaseSerial != "" && EnphaseUser != "") {
     const char* server2Enphase = "entrez.enphaseenergy.com";
     Host = String(server2Enphase);
-    adrEnphase = "https://" + Host + "/tokens";
+    adrEnphase = "/tokens";
     requestBody = "{\"session_id\":\"" + Session_id + "\", \"serial_num\":" + EnphaseSerial + ", \"username\":\"" + EnphaseUser + "\"}";
     TelnetPrintln("Essai connexion  Enlighten server 2 pour obtention token!");
     clientSecu.setInsecure();  //skip verification
@@ -148,7 +160,8 @@ void Setup_Enphase(bool NewToken) {
       JsonToken.trim();
       TelnetPrintln("Token :" + JsonToken);
       //StockMessage("Token :" + JsonToken);
-      if (JsonToken.length() > 50) {
+      if (!JsonToken.startsWith("eyJ")) StockMessage("Jeton refusé : " + JsonToken.substring(0, 100));
+      if (JsonToken.startsWith("eyJ") && JsonToken.length() > TOKEN_MIN_LENGTH) {
         TokenEnphase = JsonToken;
         // MC001 Sauvegarde token
         SaveTokenEnphase();
@@ -252,7 +265,7 @@ uint32_t LectureEnphase() {
   long whDlvdCum = 0L;  // on perd les decimals après la virgule avec un type long
   long whRcvdCum = 0L;
   if (TokenEnphase.length() <= TOKEN_MIN_LENGTH) {  // MC001 Controle longueur du Token
-    StockMessage("Token Enphase absent");
+    TelnetPrintln("Token Enphase absent");  // pas dans Messages, pour garder lisible la cause du refus
     Setup_Enphase(true);
     if (TokenEnphase.length() <= TOKEN_MIN_LENGTH)
       return millis() - nTickReadingStart;  //retry on next loop with a new connection
