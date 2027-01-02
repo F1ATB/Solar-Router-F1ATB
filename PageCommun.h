@@ -134,7 +134,7 @@ a:visited {color:#ccf;text-decoration: none;}
 .onglets{margin-top:4px;left:0px;font-size:130%;}
 #onglets2{margin-top:10px;left:0px;font-size:80%;display:none;}
 .Bonglet{margin-left:20px;border:outset 4px grey;background-color:#333;border-radius:6px;padding-left:20px;padding-right:20px;display:inline-block;}
-.Bonglet2{margin-left:20px;border:outset 2px grey;background-color:#333;border-radius:4px;padding-left:20px;padding-right:20px;display:inline-block;}
+.Bonglet2{margin-left:10px;border:outset 2px grey;background-color:#333;border-radius:4px;padding-left:10px;padding-right:10px;display:inline-block;}
 .Bheure{display:inline-block;}
 #pied{display:flex;justify-content:space-between;font-size:14px;}
 .fsize12{font-size:12px;height:16px;}

@@ -1,7 +1,7 @@
 // Heure et Date
 #define MAX_SIZE_T 80
 
-const char *ntpServer1 = "fr.pool.ntp.org";
+
 const char *ntpServer2 = "time.nist.gov";
 
 unsigned short Int_Last_10Millis = 0;                                                                      // Europe Centrale                                                                                  //-1=inconnu,0=dimache,1=lundi...
@@ -130,10 +130,10 @@ void MiseAheure(String New_H, String New_J) {
   }
 }
 void time_sync_notification(struct timeval *tv) {
-  TelnetPrintln("\nNotification de l'heure ( time synchronization event ) ");
-  TelnetPrint("Sync time in ms : ");
-  TelnetPrintln(String(sntp_get_sync_interval()));
+  Serial.println("\nNotification de l'heure ( time synchronization event ) ");
+  Serial.print("Sync time in ms : ");
+  Serial.println(String(sntp_get_sync_interval()));
   FormatteHeureDate();
   JourHeureChange();
-  StockMessage("Réception de l'heure Internet");
+  StockMessage_dansIT("Réception de l'heure Internet");
 }

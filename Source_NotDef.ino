@@ -4,7 +4,7 @@
 // ***************************************
 void LectureNotDef() {
 
-  float Pw = float(int(millis() / 30) % 2000 - 500);  //Simulation
+  float Pw = float(int(millis() / 30) % 2000 - 900);  //Simulation
 
   if (Pw >= 0) {
     PuissanceS_M_inst = Pw;
